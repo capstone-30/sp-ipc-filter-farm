@@ -18,7 +18,8 @@
 /bench/__pycache__/
 
 # Local measurement evidence and generated artifacts
-/bench/results/
+/bench/results/*
+!/bench/results/s5-comparison-run/
 
 # Test executables
 /tests/test_proto
@@ -43,3 +44,15 @@
 # Generated demo images
 /client-[1-4]-input.ppm
 /client-[1-4]-output.ppm
+
+# LaTeX build artifacts
+/docs/paper/*.aux
+/docs/paper/*.bbl
+/docs/paper/*.blg
+/docs/paper/*.log
+/docs/paper/*.out
+/docs/paper/*.toc
+/docs/paper/*.pdf
+/docs/paper/*.fdb_latexmk
+/docs/paper/*.fls
+/docs/paper/*.synctex.gz
