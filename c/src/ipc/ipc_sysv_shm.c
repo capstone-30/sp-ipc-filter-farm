@@ -1,5 +1,4 @@
 #include <errno.h>
-#include <fcntl.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,6 +25,7 @@ union sem_arg { int val; struct semid_ds *buf; unsigned short *array; };
 static void destroy(ipc_channel_t *ch)
 {
     if (!ch || !ch->r.server || !ch->owned) return;
+    if (ch->record_fd >= 0 && !ch->record_owned) return;
     if (owned_remove(OWN_SHM, &ch->resources) < 0) return;
     if (ch->record_owned && ipc_unlink(ch->record) < 0) return;
     if (ch->resources.key_owned && (ch->record_owned || ch->record_fd < 0) && ipc_unlink(ch->key) < 0) return;
@@ -59,21 +59,7 @@ static int create(ipc_channel_t *ch)
     long page = sysconf(_SC_PAGESIZE);
     if (page <= 0) { errno = EINVAL; return -1; }
     if (ch->r.bytes > max || (ch->r.bytes + (size_t)page - 1) / (size_t)page > pages) { errno = ENOSPC; return -1; }
-    int fd = open(ch->key, O_CREAT | O_EXCL | O_WRONLY, 0600);
-    if (fd >= 0) { ch->resources.key_owned = 1; if (close(fd) < 0) return -1; }
-    else if (errno != EEXIST) return -1;
-    ch->record_fd = open(ch->record, O_CREAT | O_RDWR | O_NOFOLLOW, 0600);
-    if (ch->record_fd < 0) return -1;
-    ipc_record_t old;
-    int loaded = owned_read(ch->record_fd, &old);
-    if (loaded < 0) return -1;
-    if (loaded) {
-        if (old.keys[0] != ch->resources.keys[0] || old.keys[1] != ch->resources.keys[1]) { errno = EEXIST; return -1; }
-        if (owned_remove(OWN_SHM, &old) < 0) return -1;
-        ch->resources.key_owned |= old.key_owned;
-    }
-    ch->record_owned = 1;
-    if (owned_write(ch->record_fd, &ch->resources) < 0) return -1;
+    if (owned_prepare(OWN_SHM, ch->key, ch->record, &ch->resources, &ch->record_fd, &ch->record_owned) < 0) return -1;
     ch->resources.ids[0] = shmget(ch->resources.keys[0], ch->r.bytes, IPC_CREAT | IPC_EXCL | 0600);
     if (ch->resources.ids[0] < 0 || owned_write(ch->record_fd, &ch->resources) < 0) return -1;
     ch->resources.ids[1] = semget(ch->resources.keys[1], SHM_SEM_COUNT, IPC_CREAT | IPC_EXCL | 0600);

@@ -9,7 +9,8 @@
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
-#include "../src/ipc/mq_internal.h"
+#include "../src/ipc/ipc.h"
+#include "../src/ipc/ipc_sysv_mq.h"
 #include "../src/ipc/ipc_names.h"
 #include "../src/ipc/ipc_util.h"
 
@@ -55,9 +56,15 @@ static void bye(ipc_channel_t *ch, uint32_t id)
     msg_hdr_t h = { .magic = IPC_MAGIC, .type = MSG_BYE, .client_id = id };
     assert(b->send(ch, &h, NULL) == 0);
 }
+static int mq_id(unsigned idx)
+{
+    int q = msgget(ipc_team_key(cfg.team, idx), 0);
+    assert(q >= 0);
+    return q;
+}
 static void cleanup(ipc_channel_t *server, const char *key)
 {
-    int ids[] = {server->q[0], server->q[1]};
+    int ids[] = {mq_id(0), mq_id(1)};
     b->destroy(server); b->close(server);
     struct msqid_ds ds;
     for (unsigned i = 0; i < 2; i++)
@@ -75,11 +82,12 @@ static void malformed(const char *key, unsigned mode)
     pid_t bad = fork(); assert(bad >= 0);
     if (!bad) {
         ipc_channel_t *ch = b->client_open(key, 1, &cfg); assert(ch);
+        int req = mq_id(0);
         mq_chunk_t c = frame(0, 0);
         size_t n = MQ_MSGSZ(c.bytes);
         msg_hdr_t h; memcpy(&h, c.data, sizeof h);
         switch (mode) {
-        case 0: send_raw(ch->q[0], &c, n); break; /* 동일 청크 중복 */
+        case 0: send_raw(req, &c, n); break; /* 동일 청크 중복 */
         case 1: c.chunk_idx = 2; break;
         case 2: c.chunk_cnt = 0; break;
         case 3: c.bytes = CHUNK_PAYLOAD + 1; break;
@@ -89,13 +97,13 @@ static void malformed(const char *key, unsigned mode)
         case 7: n--; break;
         case 8: c.chunk_cnt = UINT32_MAX; break;
         case 9:
-            send_raw(ch->q[0], &c, n);
-            c = frame(1, 0); send_raw(ch->q[0], &c, n);
+            send_raw(req, &c, n);
+            c = frame(1, 0); send_raw(req, &c, n);
             c = frame(2, 0); break; /* ID당 W=2 재조립 한도 */
         case 10: n = 8; break; /* ID는 읽히지만 나머지 메타데이터 부족 */
         case 11: break; /* 미완성 상태 30초 정체 */
         }
-        send_raw(ch->q[0], &c, n);
+        send_raw(req, &c, n);
         if (mode == 12) { assert(kill(getpid(), SIGKILL) == 0); _exit(1); }
         uint8_t rx[sizeof pixels];
         uint64_t start, end;
@@ -149,9 +157,10 @@ static void reordered(const char *key)
     pid_t pid = fork(); assert(pid >= 0);
     if (!pid) {
         ipc_channel_t *ch = b->client_open(key, 1, &cfg); assert(ch);
+        int req = mq_id(0);
         const unsigned seq[] = {1, 0, 1, 0}, index[] = {1, 0, 0, 1};
         for (unsigned i = 0; i < 4; i++) {
-            mq_chunk_t c = frame(seq[i], index[i]); send_raw(ch->q[0], &c, MQ_MSGSZ(c.bytes));
+            mq_chunk_t c = frame(seq[i], index[i]); send_raw(req, &c, MQ_MSGSZ(c.bytes));
         }
         for (unsigned i = 0; i < 2; i++) {
             msg_hdr_t h; uint8_t rx[sizeof pixels];
@@ -202,7 +211,8 @@ static void restart(const char *key)
     if (!pid) {
         assert(close(pipefd[0]) == 0);
         ipc_channel_t *ch = b->server_open(key, &cfg); assert(ch);
-        assert(write(pipefd[1], ch->q, sizeof ch->q) == sizeof ch->q);
+        int ids[] = {mq_id(0), mq_id(1)};
+        assert(write(pipefd[1], ids, sizeof ids) == sizeof ids);
         for (;;) pause();
     }
     assert(close(pipefd[1]) == 0);
