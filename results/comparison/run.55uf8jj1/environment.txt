@@ -1,0 +1,53 @@
+macOS-27.2.1-arm64-arm-64bit-Mach-O 3.13.18 (main, Dec  1 2026, 15:46:40) [Clang 23.1.3 ] seed 731
+CC cc
+CFLAGS -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror -O2
+FILTER_FLAGS -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror -O2 -ffp-contract=off
+RUSTFLAGS 
+CARGO_PROFILE_RELEASE_OPT_LEVEL 
+PHOTO 
+rust profile=release opt-level=2 (see Cargo.toml and overrides)
+logical_cpus 10
+git rev-parse HEAD
+617d0d9ce324d35808edf3ac578cab0b05841e62
+git status --short
+ M .github/workflows/ci.yml
+ M .gitignore
+ M Makefile
+ M README.md
+ M analysis/filter.c
+ M analysis/filters.sh
+ M bench/run_bench.sh
+ M docs/03-tech/01-architecture.md
+ M docs/05-comparison/01-research-design.md
+ M docs/05-comparison/02-performance.md
+ M docs/05-comparison/03-memory-safety.md
+ M docs/05-comparison/04-concurrency.md
+ M docs/05-comparison/06-conclusion.md
+ M rust/Cargo.toml
+ M rust/README.md
+ M rust/src/bin/filters.rs
+ M rust/src/lib.rs
+ M rust/tests/filters.rs
+ M tests/test_app.sh
+?? analysis/cross.sh
+?? analysis/filters.py
+?? analysis/ipc_summary.py
+?? analysis/test_comparison.py
+?? rust/ipc/
+sysctl -n machdep.cpu.brand_string
+Apple M5
+cc --version
+Apple clang version 21.0.0 (clang-2100.5.3.3)
+Target: arm64-apple-darwin27.2.0
+Thread model: posix
+InstalledDir: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin
+rustc -Vv
+rustc 1.100.1 (20ddd0171 2026-11-25)
+binary: rustc
+commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf
+commit-date: 2026-11-25
+host: aarch64-apple-darwin
+release: 1.100.1
+LLVM version: 23.1.5
+c eb242e344511d4fb7a2aade0c3e25b7dfaccd53a2368799d55146366149068ea
+rust 33b6a7d380829c8c79559cd9f782bc904a5aa30f7db7f3dba1e28a3db99259cc
