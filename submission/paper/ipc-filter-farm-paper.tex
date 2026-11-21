@@ -1,0 +1,250 @@
+% !TEX program = xelatex
+% IEEEtran selects ptm before fontspec loads. Use TU metrics during setup.
+\DeclareFontFamily{TU}{ptm}{}
+\DeclareFontShape{TU}{ptm}{m}{n}{<->ssub*lmr/m/n}{}
+\DeclareFontShape{TU}{ptm}{bx}{n}{<->ssub*lmr/bx/n}{}
+\DeclareFontShape{TU}{ptm}{m}{it}{<->ssub*lmr/m/it}{}
+\DeclareFontShape{TU}{ptm}{bx}{it}{<->ssub*lmr/bx/it}{}
+\documentclass[conference]{IEEEtran}
+\usepackage{fontspec}
+\setmainfont[
+  BoldFont=Times New Roman Bold.ttf,
+  ItalicFont=Times New Roman Italic.ttf,
+  BoldItalicFont=Times New Roman Bold Italic.ttf,
+  SmallCapsFont=Times New Roman.ttf
+]{Times New Roman.ttf}
+\usepackage{kotex}
+% Keep Korean upright even in IEEEtran's italic headings.
+\setmainhangulfont[
+  SmallCapsFont=UnBatang.ttf,
+  BoldFont=UnBatangBold.ttf,
+  ItalicFont=UnBatang.ttf,
+  BoldItalicFont=UnBatangBold.ttf
+]{UnBatang.ttf}
+\setsanshangulfont[
+  SmallCapsFont=UnBatang.ttf,
+  BoldFont=UnBatangBold.ttf,
+  ItalicFont=UnBatang.ttf,
+  BoldItalicFont=UnBatangBold.ttf
+]{UnBatang.ttf}
+\usepackage{booktabs,graphicx,color,url}
+\usepackage[hidelinks]{hyperref}
+\renewcommand{\abstractname}{초록}
+\renewcommand{\IEEEkeywordsname}{주제어}
+\renewcommand{\refname}{참고문헌}
+\renewcommand{\figurename}{그림}
+\renewcommand{\tablename}{표}
+\renewcommand{\arraystretch}{1.1}
+\definecolor{pipe}{rgb}{0.12,0.23,0.37}
+\definecolor{shm}{rgb}{0.02,0.48,0.47}
+\definecolor{mq}{gray}{0.58}
+\definecolor{pale}{rgb}{0.91,0.94,0.96}
+
+\title{이미지 필터 서버에서 동시 요청 수에 따른\\프로세스 간 통신 방식별 성능 비교}
+\author{\IEEEauthorblockN{정상겸}}
+\begin{document}
+\maketitle
+\begin{abstract}
+C로 구현한 Linux 이미지 필터 서버에서 동시 요청 수를 달리하며 익명 파이프, System V 메시지 큐와 공유 메모리의 성능을 비교했다. 단일 클라이언트가 $512\times512$ RGB 이미지의 회색조 변환을 요청했다. 미완료 요청을 한 건으로 제한했을 때는 파이프의 처리량이 초당 76.2장으로 가장 높았다. 네 건까지 허용하자 공유 메모리의 처리량이 초당 408.5장으로 파이프보다 17.8\% 높았다. 공유 메모리에서 상한을 16건으로 늘리자 처리량은 14.5\% 증가했지만 왕복 시간의 99백분위수도 11.9\,ms에서 43.0\,ms로 늘었다. 후속 실험에서는 C와 Rust 구현의 상호 운용성을 확인하고 필터 구현에 따른 연산 시간 차이를 분석했다.
+\end{abstract}
+\begin{IEEEkeywords}
+프로세스 간 통신, 공유 메모리, 파이프라인, 꼬리 지연
+\end{IEEEkeywords}
+
+\section{서론}
+클라이언트가 첫 이미지의 처리 결과를 기다리지 않고 다음 이미지를 보내면 서버는 필터 연산과 이미지 수신을 병행할 수 있다. 아직 응답이 오지 않은 요청을 미완료 요청이라 하고, 그 수의 상한을 파이프라인 깊이 $W$로 정의한다. $W$를 늘리면 더 많은 작업을 동시에 처리할 수 있지만 큐 대기 시간도 길어질 수 있다.
+
+Dean과 Barroso는 대규모 서비스에서 드물게 발생하는 긴 지연이 사용자 응답 시간에 미치는 영향을 분석했다~\cite{tail}. 본 연구에서는 단일 호스트에서 프로세스 간 통신(IPC) 방식을 선택할 때 처리량과 꼬리 지연을 함께 고려한다. 연구 질문은 다음과 같다.
+\begin{enumerate}
+\item 같은 이미지를 처리할 때 $W$에 따라 IPC 방식별 처리량 순위가 바뀌는가?
+\item 공유 메모리에서 $W$를 4에서 16으로 늘리면 지연과 메모리 사용량은 얼마나 달라지는가?
+\end{enumerate}
+
+\begin{figure}[b]
+\centering\footnotesize
+\setlength{\fboxsep}{3.5pt}
+\colorbox{pipe}{\makebox[231pt]{\color{white}클라이언트\quad 미완료 요청 수 $\leq W$}}\\[3pt]
+\makebox[238pt]{요청 $\downarrow$\hfill 익명 파이프 / MQ / SHM\hfill $\uparrow$ 응답}\\[3pt]
+\colorbox{pale}{\makebox[231pt]{서버\quad 수신 $\rightarrow$ 작업 큐 $\rightarrow$ 작업 스레드 2개 $\rightarrow$ 완료 큐 $\rightarrow$ 응답}}
+\caption{클라이언트와 서버의 요청 처리 경로. 클라이언트는 응답의 순번과 체크섬을 확인한 뒤 새 요청을 보낸다.}
+\label{fig:path}
+\end{figure}
+\section{시스템 설계}
+\subsection{공통 처리 경로}
+세 통신 방식 모두 그림~\ref{fig:path}의 처리 경로를 따른다. 서버는 C11과 POSIX 스레드로 구현했다. 수신 스레드가 요청을 유계 큐에 넣으면 작업 스레드 두 개가 요청을 하나씩 꺼내 필터를 적용한다. 응답 스레드는 완료 큐에서 결과를 꺼내 전송한다. 작업마다 처리 시간이 달라 응답 순서가 요청 순서와 다를 수 있다.
+
+요청과 응답에는 각각 48바이트 헤더와 786,432바이트의 RGB 데이터가 담긴다. 양방향 전송량을 맞추기 위해 회색조 변환 후에도 각 화소의 세 채널에 같은 밝기 값을 기록했다. 세 방식 모두 입출력 버퍼를 분리했다.
+
+\subsection{통신 방식별 차이}
+익명 파이프에서는 비차단 방식으로 읽고 쓰며, 전송을 마치지 못하면 \texttt{poll}로 준비 상태를 확인한다. System V 공유 메모리(SHM)에서는 요청과 응답에 별도 링 버퍼를 두고 세마포어로 슬롯 접근을 제어한다. 송신 측이 슬롯에 데이터를 복사하면 수신 측은 이를 로컬 버퍼로 옮긴다. 한 번의 왕복에 페이로드를 총 네 차례 복사한다.
+
+System V 메시지 큐(MQ)에서는 이미지를 최대 8,000바이트씩 99개 조각으로 나눈다. 조각마다 제어 정보 20바이트가 붙으므로 16,384바이트 큐에는 최대 크기의 조각이 두 개만 들어간다. 비차단 송신 시 큐에 공간이 부족하면 \texttt{msgsnd}가 \texttt{EAGAIN}을 반환한다~\cite{msg}. 송신 측은 1\,ms 뒤에 전송을 재시도한다.
+
+\section{실험 방법}
+\subsection{부하와 실행 환경}
+IPC Filter Farm의 C 구현에서 파이프라인 깊이를 달리한 실험(S4) 27회의 결과를 분석했다~\cite{data}. 실험은 2026년 11월 19--20일에 Intel Xeon Bronze 3106 두 개(총 16코어)를 장착한 서버에서 진행했다. 운영체제는 Ubuntu 24.04.5 LTS(Linux 6.8)였으며 CPU 주파수 정책은 \texttt{powersave}로 설정했다. GCC 13.3으로 컴파일할 때 \texttt{-O2} 옵션을 적용했다.
+
+단일 클라이언트가 응답을 받을 때마다 새 요청을 보냈다. 세 통신 방식에 각각 $W\in\{1,4,16\}$을 적용해 조건별로 세 번씩 실험했다. 매번 처음 100건은 예열에 쓰고 이후 1,000건씩 총 27,000건을 측정했다. 측정 시간에는 상대 프로세스 확인, 체크섬 검증, 재시도를 포함하고 이미지 파일 입출력과 진행 상황 출력은 제외했다.
+
+\subsection{지표와 집계}
+첫 요청을 보내기 직전부터 마지막 응답을 검증할 때까지 걸린 시간이 $T$초이면 처리량은 초당 $1{,}000/T$장이다. 단조 시계로 잰 왕복 시간(RTT)을 실행별로 정렬해 500번째와 990번째 값을 각각 p50과 p99로 삼았다. 측정 종료 시 서버와 클라이언트의 상주 메모리(RSS)를 합산했다. 지표별로 세 측정값의 중앙값을 제시했다.
+
+
+\begin{table}[!b]
+\caption{C 구현의 파이프라인 깊이별 성능과 측정 종료 시점의 RSS}
+\label{tab:results}
+\centering
+\footnotesize
+\begin{tabular}{lrrrrr}
+\toprule
+방식 & $W$ & 장/초 & p50 (ms) & p99 (ms) & RSS (MiB)\\
+\midrule
+파이프 & 1 & 76.2 & 12.00 & 17.06 & 9.0\\
+       & 4 & 346.7 & 10.86 & 13.90 & 11.3\\
+       & 16 & 347.1 & 10.95 & 13.66 & 11.3\\
+\midrule
+MQ & 1 & 8.4 & 121.44 & 128.46 & 10.7\\
+   & 4 & 18.2 & 164.57 & 236.74 & 12.2\\
+   & 16 & 18.2 & 142.42 & 264.40 & 12.2\\
+\midrule
+SHM & 1 & 60.2 & 16.17 & 17.89 & 11.4\\
+    & 4 & 408.5 & 9.26 & 11.89 & 22.6\\
+    & 16 & 467.6 & 33.00 & 42.98 & 58.6\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{결과}
+% Bar lengths in pt: 0.34 times the median images/s in S4.
+\begin{figure}[t]
+\centering\footnotesize
+\setlength{\unitlength}{1pt}
+\newcommand{\ratebar}[4]{%
+  \put(42,#1){\textcolor{#2}{\rule{#3pt}{6pt}}}%
+  \put(208,#1){\makebox(23,6)[r]{#4}}}
+\begin{picture}(240,133)
+\put(42,124){\makebox(184,8)[l]{\textcolor{pipe}{\rule{9pt}{6pt}} 파이프\quad
+\textcolor{shm}{\rule{9pt}{6pt}} SHM\quad
+\textcolor{mq}{\rule{9pt}{6pt}} MQ\hfill 처리량 (장/초)}}
+\put(42,15){\line(1,0){170}}
+\multiput(42,12)(34,0){6}{\line(0,1){3}}
+\put(42,0){\makebox(0,9){0}}
+\put(76,0){\makebox(0,9){100}}
+\put(110,0){\makebox(0,9){200}}
+\put(144,0){\makebox(0,9){300}}
+\put(178,0){\makebox(0,9){400}}
+\put(212,0){\makebox(0,9){500}}
+\put(0,102){\makebox(34,6)[r]{$W=1$}}
+\ratebar{111}{pipe}{25.89}{76.2}
+\ratebar{102}{shm}{20.46}{60.2}
+\ratebar{93}{mq}{2.85}{8.4}
+\put(0,67){\makebox(34,6)[r]{$W=4$}}
+\ratebar{76}{pipe}{117.86}{346.7}
+\ratebar{67}{shm}{138.87}{408.5}
+\ratebar{58}{mq}{6.18}{18.2}
+\put(0,32){\makebox(34,6)[r]{$W=16$}}
+\ratebar{41}{pipe}{118.00}{347.1}
+\ratebar{32}{shm}{159.00}{467.6}
+\ratebar{23}{mq}{6.19}{18.2}
+\end{picture}
+\caption{파이프라인 깊이별 처리량 중앙값. $W=1$에서는 파이프가, $W=4$와 $W=16$에서는 공유 메모리가 처리량에서 앞섰다.}
+\label{fig:rate}
+\end{figure}
+
+
+\subsection{처리량 순위의 변화}
+그림~\ref{fig:rate}와 표~\ref{tab:results}에 따르면 $W=1$일 때는 파이프가 SHM보다 초당 16.0장을, $W=4$일 때는 SHM이 파이프보다 초당 61.8장을 더 처리했다. 두 방식의 측정 범위는 겹치지 않았다. $W=1$에서 파이프의 최솟값(초당 74.2장)은 SHM의 최댓값(60.6장)보다 높았다. $W=4$에서는 SHM의 최솟값(401.2장)이 파이프의 최댓값(364.9장)을 웃돌았다.
+
+\newpage
+$W=2,3$에서는 측정하지 않았으므로 처리량 순위가 처음 바뀌는 깊이는 특정할 수 없다.
+
+MQ는 $W=4$와 $W=16$에서 모두 초당 약 18.2장을 처리했지만 p99는 236.7\,ms에서 264.4\,ms로 늘었다. 메시지 분할과 큐 대기의 영향은 분리해 측정하지 않았다.
+
+\subsection{처리량 증가에 따른 지연과 메모리 사용량}
+SHM에서 $W$를 4에서 16으로 늘리자 초당 처리량이 59.2장 증가했다. 이때 p99는 이전의 3.62배, RSS 합계는 2.59배가 되었다. p50도 9.26\,ms에서 33.00\,ms로 늘었다.
+
+SHM의 p99는 $W=4$일 때 10.77--13.52\,ms, $W=16$일 때 41.14--54.11\,ms로 두 조건의 측정 범위가 겹치지 않았다(그림~\ref{fig:range}). 파이프의 경우 두 조건 간 처리량 차이는 0.2\% 미만으로, 각 조건에서 반복 측정한 값의 변동 폭보다 작았다.
+
+% S4: horizontal ranges show min/max of three run-level p99 values.
+\begin{figure}[t]
+\centering
+\setlength{\unitlength}{1pt}
+\begin{picture}(234,127)
+\footnotesize
+\put(54,16){\line(1,0){174}}
+\multiput(54,13)(29,0){7}{\line(0,1){3}}
+\put(54,119){\makebox(174,8)[l]{p99 RTT (ms)}}
+\put(0,119){\makebox(48,8)[l]{방식 / $W$}}
+\put(54,0){\makebox(0,10){0}}
+\put(83,0){\makebox(0,10){10}}
+\put(112,0){\makebox(0,10){20}}
+\put(141,0){\makebox(0,10){30}}
+\put(170,0){\makebox(0,10){40}}
+\put(199,0){\makebox(0,10){50}}
+\put(228,0){\makebox(0,10){60}}
+\put(0,108){\makebox(48,0)[l]{파이프 / 1}}
+\put(101.35,108){\line(1,0){2.29}}
+\put(101.35,105){\line(0,1){6}}
+\put(103.64,105){\line(0,1){6}}
+\put(103.46,108){\circle*{3.6}}
+\put(108.64,108){\makebox(0,0)[l]{17.1}}
+\put(0,93){\makebox(48,0)[l]{파이프 / 4}}
+\put(92.60,93){\line(1,0){8.29}}
+\put(92.60,90){\line(0,1){6}}
+\put(100.89,90){\line(0,1){6}}
+\put(94.30,93){\circle*{3.6}}
+\put(105.89,93){\makebox(0,0)[l]{13.9}}
+\put(0,78){\makebox(48,0)[l]{파이프 / 16}}
+\put(93.33,78){\line(1,0){8.91}}
+\put(93.33,75){\line(0,1){6}}
+\put(102.24,75){\line(0,1){6}}
+\put(93.60,78){\circle*{3.6}}
+\put(107.24,78){\makebox(0,0)[l]{13.7}}
+\put(0,58){\makebox(48,0)[l]{SHM / 1}}
+\put(105.74,58){\line(1,0){0.36}}
+\put(105.74,55){\line(0,1){6}}
+\put(106.09,55){\line(0,1){6}}
+\put(105.89,58){\circle*{3.6}}
+\put(111.09,58){\makebox(0,0)[l]{17.9}}
+\put(0,43){\makebox(48,0)[l]{SHM / 4}}
+\put(85.24,43){\line(1,0){7.96}}
+\put(85.24,40){\line(0,1){6}}
+\put(93.20,40){\line(0,1){6}}
+\put(88.47,43){\circle*{3.6}}
+\put(98.20,43){\makebox(0,0)[l]{11.9}}
+\put(0,28){\makebox(48,0)[l]{SHM / 16}}
+\put(173.29,28){\line(1,0){37.61}}
+\put(173.29,25){\line(0,1){6}}
+\put(210.91,25){\line(0,1){6}}
+\put(178.63,28){\circle*{3.6}}
+\put(215.91,28){\makebox(0,0)[l]{43.0}}
+\end{picture}
+\caption{파이프와 SHM의 실행별 p99. 선분은 세 측정값의 최솟값과 최댓값을 잇고 점은 중앙값을 나타낸다. MQ의 결과는 표~\ref{tab:results}에 제시했다.}
+\label{fig:range}
+\end{figure}
+
+\section{논의}
+\subsection{서비스 제약에 따른 선택}
+세 번 모두 p99가 20\,ms 이하인 구성 중 처리량은 SHM의 $W=4$에서 가장 높았다. 종료 시 RSS 합계도 16\,MiB 이하로 제한하면 파이프의 $W=4$와 $W=16$이 유리했다. 두 기준은 예시이며 실제 서비스에서는 별도 검증이 필요하다.
+
+
+\subsection{타당성의 한계}
+$W$를 늘리면 작업 큐와 SHM 링 버퍼도 커진다. 동시 요청 수의 영향만 보려면 두 용량을 고정해야 한다.
+
+RSS를 합산할 때 공유 페이지가 중복될 수 있다. 종료 시점의 RSS만으로는 최대 물리 메모리 사용량을 알 수 없다. 한 호스트에서 한 종류의 필터로 얻은 결과를 다른 장비나 다중 클라이언트 환경에 일반화하기 어렵다.
+
+\subsection{C와 Rust 구현의 상호 운용성과 필터 성능}
+Rust 서버와 클라이언트는 C의 전송 계층과 계측 코드를 공유한다. Linux ARM64 컨테이너에서 C와 Rust 서버·클라이언트의 네 조합 모두 파이프, MQ, SHM 교차 검사를 통과했다. 응용 실험(S1--S5)은 규모를 줄여 기능만 검증했다.
+
+macOS(Apple M5)에서는 회색조 변환, 블러, 경계 검출의 연산 시간을 IPC 없이 측정했다~\cite{filters}. 이미지 크기($64^2$, $512^2$)와 입력 유형(패턴, 단색, 난수)을 달리해 두 Rust 구현을 각각 C와 비교했다. 실행 순서를 바꿔 가며 조건별로 30쌍씩 측정했고 총 1,080쌍 모두 출력이 일치했다.
+
+각 쌍에서 Rust의 연산 시간을 C의 연산 시간으로 나눈 뒤 조건별로 이 비율의 중앙값을 구했다. Rust에서 일차원 인덱스 대신 C와 같이 행과 열을 따라 화소를 순회하고 블러의 누산 폭을 16비트에서 32비트로 늘렸다. 여섯 입력 조건에서 블러의 시간비 중앙값은 3.85--4.14에서 1.54--1.66으로 낮아졌다. 경계 검출에서도 1.84--1.88에서 약 1.12로 낮아졌다. 두 Rust 구현에서 동일한 코드를 쓴 회색조 변환의 중앙값은 0.83--0.87이었다.
+\section{결론}
+C 구현에서 처리량이 가장 높은 방식은 $W=1$일 때 파이프, $W=4$일 때 공유 메모리였다. 공유 메모리의 처리량은 $W=16$에서 가장 높았지만 p99는 $W=4$에서 가장 낮았다. 필터 연산 시간비는 구현에 따라 달라졌다. 두 응용 프로그램의 IPC 성능은 같은 호스트에서 동일한 부하를 주고 별도로 비교해야 한다.
+\begin{thebibliography}{4}\raggedright
+\bibitem{tail} J. Dean and L. A. Barroso, “The tail at scale,” \emph{Communications of the ACM}, vol. 56, no. 2, pp. 74--80, 2013.
+\bibitem{msg} Linux man-pages project, “msgop(2) --- System V message queue operations.” [Online]. Available: \url{https://man7.org/linux/man-pages/man2/msgsnd.2.html}
+\bibitem{data} IPC Filter Farm, “응용 측정과 개선 비교,” 실험 S4, 2026. [Online]. Available: \url{https://github.com/capstone-30/sp-ipc-filter-farm/blob/88ba9bc/docs/app-measurement.md}
+\bibitem{filters} IPC Filter Farm, “C와 Rust 필터 비교 예비 실험,” 원자료 및 실행 환경, results/comparison/run.55uf8jj1/.
+\end{thebibliography}
+\end{document}
