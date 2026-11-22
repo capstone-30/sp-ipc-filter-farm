@@ -5,6 +5,8 @@ cd "$root"
 phase=${1:-basic}
 [[ $(uname -s) == Linux ]] || { echo 'Linux에서 실행하세요. Docker는 자동 실행하지 않습니다.' >&2; exit 1; }
 case "$phase" in basic|app|improve|smoke|s5) ;; *) echo 'usage: run_bench.sh basic|app|improve|smoke|s5' >&2; exit 1;; esac
+bin=${BIN:-"${CARGO_TARGET_DIR:-$root/target}/release/ipc-filter-farm"}
+[[ -x $bin ]] || { echo "실행 파일이 없습니다: $bin (cargo build --release --locked 실행 필요)" >&2; exit 1; }
 count=${COUNT:-1000}; warmup=${WARMUP:-100}; repeats=${REPEATS:-3}; team=${TEAM:-1}
 limit=${BENCH_TIMEOUT:-86400}; workers=${WORKERS:-2}
 for value in "$count" "$warmup" "$repeats" "$team" "$limit" "$workers"; do
@@ -15,13 +17,17 @@ out=${RESULTS:-"bench/results/$(date -u +%Y%m%dT%H%M%SZ)-$phase-$$"}
 [[ ! -e $out ]] || { echo "결과 디렉터리가 이미 있습니다: $out" >&2; exit 1; }
 mkdir -p "$out/raw"
 out=$(cd "$out" && pwd)
-pids=(); active_key=; cleaner=./clean_ipc; original_msgmnb=
+pids=(); active_key=; active_basic=0; original_msgmnb=
 cleanup() {
     local status=$?
     trap - EXIT INT TERM
     for pid in "${pids[@]}"; do kill -INT "$pid" 2>/dev/null || true; done
     for pid in "${pids[@]}"; do wait "$pid" 2>/dev/null || true; done
-    if [[ -n $active_key ]]; then "$cleaner" "$active_key" >>"$out/cleanup.log" 2>&1 || status=1; fi
+    if [[ -n $active_key ]]; then
+        local cargs=(clean-ipc)
+        (( active_basic )) && cargs+=(--basic)
+        "$bin" "${cargs[@]}" "$active_key" >>"$out/cleanup.log" 2>&1 || status=1
+    fi
     if [[ -n $original_msgmnb ]]; then
         if ! sudo -n sysctl -w "kernel.msgmnb=$original_msgmnb" >>"$out/environment.txt" 2>&1; then
             echo "복원 실패: sudo sysctl -w kernel.msgmnb=$original_msgmnb 필요" >&2; status=1
@@ -36,7 +42,7 @@ trap 'exit 143' TERM
     date -u '+recorded_at=%FT%TZ'
     printf 'phase=%s count=%s warmup=%s repeats=%s workers=%s team=%s\n' "$phase" "$count" "$warmup" "$repeats" "$workers" "$team"
     printf 'SMOKE=%s (smoke 자료는 정식 성능 결과로 사용하지 않음)\n' "$([[ $phase == smoke ]] && echo yes || echo no)"
-    uname -a; cat /etc/os-release; lscpu; free -k; "${CC:-cc}" --version
+    uname -a; cat /etc/os-release; lscpu; free -k; rustc -Vv
     if command -v systemd-detect-virt >/dev/null; then systemd-detect-virt || [[ $? == 1 ]]; else echo "virtualization unknown"; fi
     taskset -pc $$
     for governor in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_governor; do
@@ -49,25 +55,12 @@ trap 'exit 143' TERM
     printf 'basic overhead: each direction payload B + 48B control; MQ adds 20B/chunk plus sizeof(long) mtype (msgsz excludes mtype).\n'
     printf 'MB/s counts one-way payload, not header or response bytes. CPU sums server+clients; individual sidecars retained.\n'
 } >"$out/environment.txt" 2>&1
-snap=(Makefile c tests bench)
-bin=.
-if [[ $phase == app && -n ${APP_DIR:-} ]]; then
-    bin=$APP_DIR
-    snap+=(rust/src rust/ipc rust/Cargo.toml rust/Cargo.lock analysis)
-    {
-        echo "server-client=${bin##*/} CFLAGS=${CFLAGS:-} -ffp-contract=off RUSTFLAGS=${RUSTFLAGS:-}"
-        rustc -Vv
-        sha256sum "$bin/server" "$bin/client"
-        git rev-parse HEAD 2>/dev/null || echo 'revision unavailable'
-    } >>"$out/environment.txt"
-fi
-for extra in docs/features/requirements.md docs/architecture/overview.md README.md readme.txt; do
+snap=(Cargo.toml Cargo.lock src tests bench)
+for extra in docs/features/requirements.md docs/architecture/overview.md README.md; do
     [[ ! -f $extra ]] || snap+=("$extra")
 done
-tar --exclude='bench/results' --exclude='__pycache__' --exclude='bench/aggregate' --exclude='bench/inspect' \
-    -cf "$out/source.tar" "${snap[@]}"
+tar --exclude='bench/results' -cf "$out/source.tar" "${snap[@]}"
 sha256sum "$out/source.tar" >"$out/source.sha256"
-if [[ -n ${PREDICTION:-} ]]; then cp -R "$PREDICTION" "$out/prediction"; fi
 
 run_case() {
     local backend=$1 scenario=$2 size=$3 clients=$4 filter=$5 depth=$6 repeat=$7 mode=$8 extra=${9:-}
@@ -77,28 +70,27 @@ run_case() {
     if (( basic )); then ((size >= 64 && size <= 1048576)) || return 1
     else ((size <= 2048)) || return 1; fi
     local name="$scenario-$backend-$size-$clients-$filter-$depth-$repeat-$mode"
-    local dir="$out/raw/$name" summary="$out/$scenario.csv" prefix=
+    local dir="$out/raw/$name" summary="$out/$scenario.csv"
     mkdir "$dir"
     active_key="$dir/key"
-    cleaner=./clean_ipc
-    if (( basic )); then prefix=basic_; cleaner=./basic_clean_ipc; fi
+    active_basic=$basic
     local common=("--team=$team" "--depth=$depth" "--count=$count" "--warmup=$warmup" --quiet "--key=$active_key")
-    if (( basic )); then common+=("--bytes=$size"); else common+=("--size=$size"); fi
-    local server=("$bin/${prefix}server" "--ipc=$backend" "${common[@]}" "--clients=$clients" "--workers=$workers" "--cpu-csv=$dir/server.cpu.csv")
+    local basic_flag=()
+    if (( basic )); then basic_flag=(--basic); common+=("--bytes=$size"); else common+=("--size=$size"); fi
+    local server=("$bin" server "${basic_flag[@]}" "--ipc=$backend" "${common[@]}" "--clients=$clients" "--workers=$workers" "--cpu-csv=$dir/server.cpu.csv")
     [[ -z $extra ]] || server+=("$extra")
     printf '%q ' "${server[@]}" >"$dir/command.txt"; printf '\n' >>"$dir/command.txt"
     if [[ $backend == pipe ]]; then
-        local launcher=("$bin/pipe_run" "--clients=$clients" "--output=$dir" "--filter=$filter" "--workers=$workers" --no-save "${common[@]}")
-        if (( basic )); then launcher+=(--basic); fi
+        local launcher=("$bin" pipe-run "${basic_flag[@]}" "--clients=$clients" "--output=$dir" "--filter=$filter" "--workers=$workers" --no-save "${common[@]}")
         [[ -z $extra ]] || launcher+=("$extra")
         printf '%q ' "${launcher[@]}" >>"$dir/command.txt"; printf '\n' >>"$dir/command.txt"
         timeout --kill-after=10s "${limit}s" "${launcher[@]}" >"$dir/launcher.log" 2>"$dir/launcher.err" & pids=($!)
         wait "${pids[0]}"; pids=()
     else
         timeout --kill-after=10s "${limit}s" "${server[@]}" >"$dir/server.log" 2>"$dir/server.err" & pids=($!)
-        ./bench/inspect "$active_key" >"$dir/channel.txt"
+        "$bin" inspect "$active_key" >"$dir/channel.txt"
         for ((id=1;id<=clients;id++)); do
-            local client=("$bin/${prefix}client" "--ipc=$backend" "${common[@]}" "--id=$id" "--filter=$filter" --no-save "--csv=$dir/client-$id.csv")
+            local client=("$bin" client "${basic_flag[@]}" "--ipc=$backend" "${common[@]}" "--id=$id" "--filter=$filter" --no-save "--csv=$dir/client-$id.csv")
             printf '%q ' "${client[@]}" >>"$dir/command.txt"; printf '\n' >>"$dir/command.txt"
             timeout --kill-after=10s "${limit}s" "${client[@]}" >"$dir/client-$id.log" 2>"$dir/client-$id.err" & pids+=($!)
         done
@@ -106,9 +98,9 @@ run_case() {
         pids=()
     fi
     for err in "$dir"/*.err; do [[ ! -s $err ]] || { cat "$err" >&2; return 1; }; done
-    [[ -f $summary ]] || ./bench/aggregate --header >"$summary"
-    ./bench/aggregate "$dir" "$backend" "$scenario" "$size" "$clients" "$filter" "$depth" "$count" "$warmup" "$repeat" "$mode" "$payload" "$summary"
-    "$cleaner" "$active_key" >"$dir/cleanup.log"
+    [[ -f $summary ]] || "$bin" aggregate --header >"$summary"
+    "$bin" aggregate "$dir" "$backend" "$scenario" "$size" "$clients" "$filter" "$depth" "$count" "$warmup" "$repeat" "$mode" "$payload" "$summary"
+    "$bin" clean-ipc "${basic_flag[@]}" "$active_key" >"$dir/cleanup.log"
     active_key=
     ipcs -q -m -s >"$dir/ipcs-after.txt"
     printf '완료 %s\n' "$name"

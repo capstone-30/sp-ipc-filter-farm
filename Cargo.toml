@@ -1,0 +1,12 @@
+[package]
+name = "ipc-filter-farm"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+
+[dependencies]
+libc = "0.2"
+
+[profile.release]
+opt-level = 2

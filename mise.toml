@@ -1,0 +1,22 @@
+[tasks.setup]
+run = "cargo fetch --locked"
+
+[tasks.build]
+description = "Rust 릴리스 빌드"
+run = "cargo build --release --locked"
+
+[tasks.test]
+description = "Rust 형식·린트·테스트 검사"
+run = [
+  "cargo fmt --check",
+  "cargo clippy --locked --all-targets -- -D warnings",
+  "cargo test --locked --all-targets",
+]
+
+[tasks.docs]
+description = "문서 구조와 링크 검사"
+run = "python3 .github/scripts/check_docs.py"
+
+[tasks.check]
+description = "기본 검사"
+run = [{ task = "test" }, { task = "docs" }]
