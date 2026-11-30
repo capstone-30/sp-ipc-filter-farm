@@ -41,10 +41,6 @@ tar --exclude='bench/results' --exclude='*.o' --exclude='__pycache__' --exclude=
     [[ -z $suffix ]] || printf 'DRAFT: Linux verification, measurements and submission evidence may be incomplete.\n'
     cat README.md docs/04-test/02-server-environment.md
 } >"$stage/readme.txt"
-if [[ -f submission/presentation-draft.pptx ]]; then
-    mkdir -p "$stage/submission"
-    cp submission/presentation-draft.pptx "$stage/submission/"
-fi
 if [[ -z $suffix ]]; then
     mkdir -p "$stage/evidence" "$stage/submission"
     cp "$FINAL_REPORT" "$stage/submission/report.${FINAL_REPORT##*.}"

@@ -129,16 +129,14 @@ python3 tests/test_package.py
 - [과제 요약](docs/assignment.md)
 - [과제 안내문 원문](docs/assignment-guide.md)
 - [최종보고서 서식 원문](docs/final-report-template.md)
-- [보고서 초안](docs/report.md)
 - [기초 측정 결과](docs/basic-measurement.md)
 - [응용 측정과 개선 비교](docs/app-measurement.md)
 - [데모·시스템 콜·공정성 분석](docs/diagnostics-measurement.md)
 - [IPC 구현·성능 예측](docs/ipc-prediction.md)
 - [AI 오류 검증 기록](docs/ai-record.md)
 - [IEEE 논문 템플릿](docs/paper/README.md)
-- [최종보고서 제출본 초안](submission/final-report.md)
+- [최종보고서 제출본](submission/final-report.md)
 - [최종보고서 인쇄용 HTML](submission/final-report.html)
-- [발표자료 초안](submission/presentation-draft.pptx)
 - [발표 대본](submission/presentation-script.md)
 
 ### 문서 분류 기준

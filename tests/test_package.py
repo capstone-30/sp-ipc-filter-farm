@@ -16,7 +16,7 @@ with tempfile.TemporaryDirectory(prefix="ipcff-package-test-") as work:
     for name in ("Makefile", "README.md", "AGENTS.md", "src/server.c",
                  "tests/test_basic_options.c", "tests/test_basic_options",
                  "bench/results/unselected/large.bin", ".github/scripts/check_docs.py",
-                 "docs/04-test/02-server-environment.md", "submission/presentation-draft.pptx"):
+                 "docs/04-test/02-server-environment.md"):
         (root / name).write_text(name)
     # 결과 검사의 동작은 test_check_results.py가 검증한다.
     (root / "bench/check_results.sh").write_text("exit 0\n")

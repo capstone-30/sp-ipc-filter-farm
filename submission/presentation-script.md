@@ -1,6 +1,6 @@
 # IPC Filter Farm 발표 동영상 대본 (37슬라이드 · 약 10~12분)
 
-- **대상 발표자료:** [Figma Slides 최종 발표자료 (37슬라이드)](https://www.figma.com/slides/DjmarxsJXcv2T748cZMeUs) (저장소 내 [presentation-draft.pptx](presentation-draft.pptx)는 이전 15슬라이드 초안이며, 최종 제출 시 Figma에서 내보낸 PPTX로 교체한다.)
+- **대상 발표자료:** [Figma Slides 최종 발표자료 (37슬라이드)](https://www.figma.com/slides/DjmarxsJXcv2T748cZMeUs) (최종 제출 시 Figma에서 내보낸 PPTX를 사용한다.)
 - **발표 팀:** 한국공학대학교 컴퓨터공학부 1팀 — 정상겸(2022152035 · 팀장 · `pipe`), 김준서(2022152013 · 팀원 · `sysv_mq`), 안현빈(2022152023 · 팀원 · `sysv_shm`)
 - **제출일:** 2026년 11월 30일 (월)
 - **녹화 안내:** 섹션 전환 슬라이드(3·9·12·17·24·33쪽)는 3~5초 내로 자연스럽게 넘기고, 필요 시 슬라이드 20~21 뒤에 실제 Linux `demo.sh` 실행 화면 녹화를 짧게 삽입한다.
