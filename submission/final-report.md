@@ -102,6 +102,8 @@
 
 ![1단계 페이로드별 왕복 지연시간: p50 실선, p99 점선, x·y축 로그](assets/basic-payload-latency.png)
 
+> **관찰:** `pipe`는 64B–1MiB 전 크기에서 p50·p99가 가장 낮았다(64B p50 303.3µs, 1MiB 14.0ms). 64B·1KiB에서 `sysv_mq`와 `sysv_shm`의 p50은 1,164–1,248µs로 거의 같았고, 16KiB부터 `sysv_mq`가 벌어져 1MiB에서는 158.8ms로 `sysv_shm`(16.3ms)의 약 9.7배였다.
+
 #### 메시지 크기별 단방향 유효 처리량 (클라이언트 1, `W=4`, 3회 중앙값)
 
 | 페이로드 | pipe (MB/s · msg/s) | sysv_mq (MB/s · msg/s) | sysv_shm (MB/s · msg/s) |
@@ -113,6 +115,8 @@
 | 1MiB | 251.279 · 239.6 | 14.680 · 14.0 | 367.006 · 350.0 |
 
 ![1단계 페이로드별 단방향 유효 처리량, x축 로그](assets/basic-payload-throughput.png)
+
+> **관찰:** 256KiB까지는 `pipe`가 가장 높았고(256KiB 273.6MB/s vs `sysv_shm` 250.8MB/s), 1MiB에서는 `sysv_shm`이 367.0MB/s로 `pipe`(251.3MB/s)의 1.46배였다. `sysv_mq`는 256KiB 이후 14.0–14.7MB/s에 머물렀다.
 
 #### 클라이언트 수별 성능 (1MiB 기준, 3회 중앙값)
 
@@ -127,7 +131,11 @@
 
 ![1단계 1MiB 클라이언트 수별 지연시간](assets/basic-clients-1m-latency.png)
 
+> **관찰:** 클라를 1개에서 8개로 늘리면 `sysv_mq`의 p99는 166.1ms에서 789.9ms로 4.8배 늘었고, `pipe`(18.8→31.1ms)와 `sysv_shm`(19.2→25.9ms)은 31.1ms 이내였다. 클라 4·8개에서는 `sysv_shm`의 p50이 `pipe`보다 낮았다(8개: 21.8ms vs 26.2ms).
+
 ![1단계 1MiB 클라이언트 수별 처리량](assets/basic-clients-1m-throughput.png)
+
+> **관찰:** 클라를 1개에서 8개로 늘려도 `sysv_shm`은 367.0→370.8MB/s(+1.0%), `pipe`는 251.3→313.8MB/s(+24.9%), `sysv_mq`는 14.5–15.0MB/s로 거의 늘지 않았다. 모든 클라 수에서 `sysv_shm`의 처리량이 가장 높았다.
 
 #### 자원 사용량 비교 (클라이언트 1, 1MiB, `W=4`, 서버+클라 누적 합계 중앙값)
 
