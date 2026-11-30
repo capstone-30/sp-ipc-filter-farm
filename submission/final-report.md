@@ -1,6 +1,6 @@
 # UNIX시스템프로그래밍 설계과제 최종보고서
 
-> **작성 안내:** 본 문서는 [최종보고서 서식](../docs/final-report-template.md)의 목차와 항목 순서를 그대로 따라 작성한 제출용 보고서 본문이다. 1단계 기초(360회)·2단계 응용(156회)·설계 개선(18회) 수치는 2026-11-19~20 Ubuntu Linux 서버의 클린 빌드(`build.log`·`binaries.sha256` 보존) 정식 재측정 원자료에서, 별도 S5 큐 확대 비교(3쌍)와 데모·`strace`·R3 진단은 2026-11-13 검증 원자료에서 직접 인용했다. `[기입 필요]`로 표시된 AI 도구·대표 프롬프트·대화 부록만 채운 뒤 PDF로 변환해 제출한다.
+> **작성 안내:** 본 문서는 [최종보고서 서식](../docs/final-report-template.md)의 목차와 항목 순서를 그대로 따라 작성한 제출용 보고서 본문이다. 1단계 기초(360회)·2단계 응용(156회)·설계 개선(18회) 수치는 2026-11-19~20 Ubuntu Linux 서버의 클린 빌드(`build.log`·`binaries.sha256` 보존) 정식 재측정 원자료에서, 별도 S5 큐 확대 비교(3쌍)와 데모·`strace`·R3 진단은 2026-11-13 검증 원자료에서 직접 인용했다. `[기입 필요]`로 표시된 AI 도구·대표 프롬프트·대화 부록만 채운 뒤 `make report`로 docx를 생성해 제출한다.
 
 ## 보고서 표지
 
@@ -604,11 +604,12 @@ key        semid      owner      perms      nsems
 - **주요 AI 대화 기록:** `[기입 필요: 주요 AI 대화 내보내기 파일 또는 캡처 첨부 위치]`
 
 ```bash
-# 최종 제출물(PDF·PPTX·MP4) 준비 후 정식 아카이브 생성 명령
+# 최종 제출물(DOCX·PPTX·MP4) 준비 후 정식 아카이브 생성 명령
+make report
 BASIC_RESULTS=bench/results/basic-run \
 APP_RESULTS=bench/results/app-run \
 IMPROVEMENT_RESULTS=bench/results/improvement-run \
-FINAL_REPORT=submission/report.pdf \
+FINAL_REPORT=submission/final-report.docx \
 PRESENTATION=submission/presentation.pptx \
 VIDEO=submission/presentation.mp4 \
 make package

@@ -10,7 +10,7 @@ Linux IPC 기초 성능을 측정하고, 이미지 필터 응용에 적합한 IP
 
 ## 기술 스택
 
-C11·POSIX, pthread, Make, Bash를 사용하며 그래프 생성에만 Python 3·matplotlib을 쓴다. 실행·측정은 Linux에서 수행한다([구현 제약](docs/03-tech/03-protocol.md#구현-제약)).
+C11·POSIX, pthread, Make, Bash를 사용하며 그래프 생성에만 Python 3·matplotlib을 쓴다. 최종보고서 docx 변환에는 pandoc을 쓴다. 실행·측정은 Linux에서 수행한다([구현 제약](docs/03-tech/03-protocol.md#구현-제약)).
 
 ![IPC Filter Farm 시스템 아키텍처](docs/assets/architecture.svg)
 
@@ -98,8 +98,14 @@ make package-draft
 ```bash
 BASIC_RESULTS=bench/results/basic-run APP_RESULTS=bench/results/app-run \
 IMPROVEMENT_RESULTS=bench/results/improvement-run \
-FINAL_REPORT=path/to/report.pdf PRESENTATION=path/to/presentation.pptx VIDEO=path/to/presentation.mp4 \
+FINAL_REPORT=submission/final-report.docx PRESENTATION=path/to/presentation.pptx VIDEO=path/to/presentation.mp4 \
 make package
+```
+
+제출용 최종보고서는 원본 [final-report.md](submission/final-report.md)를 pandoc으로 변환해 만든다. 생성된 `submission/final-report.docx`는 저장소에 커밋하지 않는다.
+
+```bash
+make report
 ```
 
 ## 테스트
@@ -134,9 +140,7 @@ python3 tests/test_package.py
 - [데모·시스템 콜·공정성 분석](docs/diagnostics-measurement.md)
 - [IPC 구현·성능 예측](docs/ipc-prediction.md)
 - [AI 오류 검증 기록](docs/ai-record.md)
-- [IEEE 논문 템플릿](docs/paper/README.md)
 - [최종보고서 제출본](submission/final-report.md)
-- [최종보고서 인쇄용 HTML](submission/final-report.html)
 - [발표 대본](submission/presentation-script.md)
 
 ### 문서 분류 기준
