@@ -24,7 +24,8 @@
 | SysV MQ/SEM | IPC_NOWAIT 후 1ms 재시도 |
 | POSIX SEM | 탐색 sem_trywait, 특정 링 최대 100ms sem_timedwait |
 | SHM 요청 | ID별 round-robin 탐색 후 모두 비었을 때만 1ms 대기 |
-| inflight/stats | 100ms 단위 취소 확인 |
+| inflight/permits | `app_acquire`의 `sem_trywait` 후 1ms 재시도(`ipc_nap`) |
+| stats/조건 대기 | 100ms 단위 취소 확인(`wait_progress`) |
 
 송수신은 `EINTR/EAGAIN/ETIMEDOUT`을 재시도하되 중단 시 `ECANCELED`를 반환한다. timeout만으로 사망을 판정하지 않는다. `pipe_run`은 부모 실패 시 SIGINT 후 5초 뒤 SIGKILL로 자식을 회수한다.
 
@@ -85,6 +86,6 @@
 
 | 대기 항목 | 이유·재개 조건 |
 | --- | --- |
-| 최종 보고서·PPT·영상·AI 대화 캡처 | [제출본 보고서](../../submission/final-report.md)·[인쇄용 HTML](../../submission/final-report.html)·[PPT](../../submission/presentation-draft.pptx)·[대본](../../submission/presentation-script.md)·[AI 기록](../ai-record.md)은 실측 기준으로 작성했다. 팀원 정보·제출 일시·AI 대화 기록·발표 동영상 녹화본을 채운 뒤 PDF/최종본으로 확정한다. |
+| 최종 보고서·PPT·영상·AI 대화 캡처 | [제출본 보고서](../../submission/final-report.md)·[인쇄용 HTML](../../submission/final-report.html)·[37슬라이드 대본](../../submission/presentation-script.md)·[AI 기록](../ai-record.md)은 팀원 정보·제출일(2026-11-30)과 실측 기준으로 갱신했다. 최종 37슬라이드는 Figma Slides에 구성했고 저장소의 [초안 PPT](../../submission/presentation-draft.pptx)는 이전 15슬라이드 초안이다. AI 도구·프롬프트·대화 기록, Figma PPTX 내보내기, 발표 동영상 녹화본을 채운 뒤 PDF/최종본으로 확정한다. |
 | 제출 패키지 | 초안의 새 경로 빌드·실행·벤치 smoke는 통과했다([판정](../04-test/01-verification.md#현재-검증-판정)). 최종 자료 확보 후 완성 패키지를 재검증한다. |
 | 재측정 환경 | 새 환경에서는 SHM 용량·메모리·S5 확대 권한을 확인한다. BENCH_TIMEOUT으로 제한하고 반복 축소를 환경에 기록한다. |

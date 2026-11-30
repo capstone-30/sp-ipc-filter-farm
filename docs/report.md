@@ -6,9 +6,9 @@
 
 | 학번 | 성명 | 역할 | 담당 IPC 버전 |
 | --- | --- | --- | --- |
-| 미제공 | 미제공 | 미확인 | 미확인 |
-| 미제공 | 미제공 | 미확인 | 미확인 |
-| 미제공 | 미제공 | 미확인 | 미확인 |
+| 2022152035 | 정상겸 | 팀장 | `pipe` |
+| 2022152013 | 김준서 | 팀원 | `sysv_mq` |
+| 2022152023 | 안현빈 | 팀원 | `sysv_shm` |
 
 ## 1. 문제 정의 및 요구사항 분석
 
@@ -54,4 +54,4 @@ flowchart LR
 
 ## 7~9. 팀워크·결론·부록
 
-팀원·담당·기여는 미제공이므로 확인 후 작성한다. [AI 활용·오류 검증 기록](ai-record.md)의 대화 캡처와 최종 발표 영상이 필요하다. [실행·패키징](../README.md#데모진단제출-패키지), [발표자료 초안](../submission/presentation-draft.pptx), [발표 대본](../submission/presentation-script.md)을 참고한다.
+팀원별 역할·기여와 제출일(2026-11-30)은 [최종보고서 제출본](../submission/final-report.md#7-팀워크)에 정리했다. [AI 활용·오류 검증 기록](ai-record.md)의 도구·프롬프트·대화 캡처와 Figma Slides 내보내기 PPTX, 최종 발표 영상이 필요하다. [실행·패키징](../README.md#데모진단제출-패키지), [발표자료 초안(15슬라이드)](../submission/presentation-draft.pptx), [발표 대본(37슬라이드)](../submission/presentation-script.md)을 참고한다.

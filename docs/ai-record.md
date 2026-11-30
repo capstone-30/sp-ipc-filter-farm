@@ -22,6 +22,8 @@
 | 1 | `src/server.c`의 `respond()`에서 응답 송신 후 `if (rc == 0 && 측정 응답) ... else if (errno != EPIPE) fail(...)` 구조로 작성했다. | `rc == 0`으로 정상 송신한 워밍업 응답(`job.hdr.seq < opt.warmup`)도 첫 번째 `if` 조건을 만족하지 못해 `else if` 분기로 진입하며, 이전에 남아 있던 `errno`에 따라 정상 응답을 실패로 오판할 수 있었다. | 정적 코드 검토로 결함을 확인하고 송신 실패 검사(`if (rc != 0)`)와 측정 응답 카운트(`else if (job.hdr.seq >= opt.warmup && job.hdr.type == MSG_RESP)`)를 분리했다([server.c](../src/server.c#L125-L134)). 수정 후 2026-11-19 Linux 24단계 회귀와 2026-11-19~20 정식 재측정(534회 전건 워밍업 100회 포함, [linux-remeasure-20261119.log](../tests/logs/linux-remeasure-20261119.log))을 통과했다. |
 | 2 | `src/common/resource.c`에서 컨텍스트 스위치 계측을 위해 플랫폼 분기 없이 `rusage.ru_nvcsw`·`ru_nivcsw` 필드를 무조건 참조하도록 작성했다. | macOS(Darwin)의 `_POSIX_C_SOURCE=200809L` 조건에서 해당 필드가 노출되지 않아 컴파일 오류 4건이 발생했다. | macOS 컴파일·구문 검사로 오류 4건을 확인하고 `#ifdef __linux__`로 Linux 전용 `resource_save()` 경로를 분리했으며, 비Linux 환경에서는 `ENOTSUP`를 반환하도록 수정했다([resource.c](../src/common/resource.c#L38-L60)). 수정 후 macOS 컴파일 재검사([macos-assignment-contract.log](../tests/logs/macos-assignment-contract.log))와 2026-11-19~20 Linux 회귀·정식 재측정([linux-remeasure-20261119.log](../tests/logs/linux-remeasure-20261119.log))을 통과했다. |
 
+- **실측 불일치 사례(성능 통념 검증)**: 생성형 AI의 일반론적 설명은 "SHM이 항상 pipe보다 빠르다"는 전제를 두었으나, 실제 Linux 정식 재측정에서는 `W=1`(`64²`~`1024²`) 구간에서 `pipe`가 우세했고 `2048²`(+8.8%)·`W=4`(+17.8%)·4클라(+17.2%) 조건에서만 `sysv_shm`이 역전했다([응용 측정 결과](app-measurement.md)).
+
 ## 3. AI 생성 코드 결함 및 추가 검증 사항
 
 - **오류 처리 분기 결합 결함(사례 1)**: `respond()`에서 송신 성공 여부(`rc != 0`)와 워밍업 이후 측정 응답 집계를 하나의 `if / else if`로 묶어 워밍업 정상 경로가 오류 처리로 흐르는 문제가 있었다. 송신 직후 `int e = errno;`로 오류 번호를 보존하고 `free(job.payload)`와 `release()` 이후 실패 분기와 측정 카운트 분기를 완전히 분리해 해결했다.
