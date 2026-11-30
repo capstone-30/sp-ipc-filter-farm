@@ -41,7 +41,7 @@
 | 1024 | 48,561.168 / 52,913.935 / 20.618 | 464,094.900 / 487,768.324 / 2.165 | 49,669.091 / 52,671.579 / 19.987 |
 | 2048 | 152,152.215 / 161,114.889 / 6.528 | 1,824,282.848 / 1,881,838.229 / 0.548 | 140,255.076 / 143,965.618 / 7.101 |
 
-![페이로드별 지연: p50 실선·p99 점선, x축 로그](assets/app-measurement/app-payload-latency.png)
+![페이로드별 지연: p50 실선·p99 점선, x·y축 로그](assets/app-measurement/app-payload-latency.png)
 
 ![페이로드별 images/s, x축 로그](assets/app-measurement/app-payload-throughput.png)
 

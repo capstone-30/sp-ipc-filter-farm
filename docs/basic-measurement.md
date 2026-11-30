@@ -40,7 +40,7 @@
 | 256KiB | 4,595.648 / 5,366.708 | 40,951.017 / 42,576.069 | 5,553.057 / 6,535.529 |
 | 1MiB | 13,970.996 / 18,834.861 | 158,764.067 / 166,129.170 | 16,314.567 / 19,227.956 |
 
-![페이로드별 RTT: p50 실선, p99 점선, x축 로그](assets/basic-measurement/basic-payload-latency.png)
+![페이로드별 RTT: p50 실선, p99 점선, x·y축 로그](assets/basic-measurement/basic-payload-latency.png)
 
 pipe의 p50·p99가 전 크기에서 가장 낮았다. 64B·1KiB에서는 MQ와 SHM이 비슷한 1.1~1.2ms대 p50·2.2ms대 p99를 보였고, 16KiB 이상에서는 SHM이 MQ보다 뚜렷하게 낮았다. 정확한 역전 크기는 미측정이다.
 
