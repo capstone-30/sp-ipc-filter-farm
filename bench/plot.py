@@ -9,6 +9,7 @@ from statistics import median
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter
 
 BACKENDS = ("pipe", "sysv_mq", "sysv_shm")
 COLORS = dict(zip(BACKENDS, ("#187d90", "#ba6334", "#7655a3")))
@@ -61,8 +62,15 @@ def comparison(rows, x, metric, xlabel, ylabel, path, log=False, tail=False):
             ax.plot(values, [r["p99_us"] for r in data], "x--", color=COLORS[backend], label=backend + " p99")
     if log:
         ax.set_xscale("log", base=2)
+    if tail:
+        # IPC 간 RTT가 수십 배 차이 나므로 지연 그래프는 y축도 로그로 그린다.
+        ax.set_yscale("log")
+        ax.yaxis.set_major_locator(LogLocator(base=10, subs=(1, 2, 5)))
+        ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:,.0f}"))
+        ax.yaxis.set_minor_formatter(NullFormatter())
+        ylabel += " (log scale)"
     ax.set(xlabel=xlabel, ylabel=ylabel)
-    ax.grid(alpha=0.2)
+    ax.grid(alpha=0.2, which="both")
     ax.legend(fontsize=8)
     fig.savefig(path, dpi=180)
     plt.close(fig)
