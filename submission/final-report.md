@@ -116,7 +116,7 @@
 
 ![1단계 페이로드별 단방향 유효 처리량, x축 로그](assets/basic-payload-throughput.png)
 
-> **관찰:** 256KiB까지는 `pipe`가 가장 높았고(256KiB 273.6MB/s vs `sysv_shm` 250.8MB/s), 1MiB에서는 `sysv_shm`이 367.0MB/s로 `pipe`(251.3MB/s)의 1.46배였다. `sysv_mq`는 256KiB 이후 14.0–14.7MB/s에 머물렀다.
+> **관찰:** 256KiB까지는 `pipe`가 가장 높았고(256KiB 273.6MB/s vs `sysv_shm` 250.8MB/s), 1MiB에서는 `sysv_shm`이 367.0MB/s로 `pipe`(251.3MB/s)의 1.46배였다. `sysv_mq`는 256KiB 이후 14.0–14.7MB/s에 머물렀다. `pipe`의 256KiB→1MiB 감소(273.6→251.3MB/s)는 재측정에서 −3.7%였고 반복 범위(258–278 vs 255–268MB/s)가 겹쳐, 감소가 아니라 256KiB 이후 포화로 판단한다.
 
 #### 클라이언트 수별 성능 (1MiB 기준, 3회 중앙값)
 
