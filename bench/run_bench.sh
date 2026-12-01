@@ -49,8 +49,12 @@ trap 'exit 143' TERM
     printf 'basic overhead: each direction payload B + 48B control; MQ adds 20B/chunk plus sizeof(long) mtype (msgsz excludes mtype).\n'
     printf 'MB/s counts one-way payload, not header or response bytes. CPU sums server+clients; individual sidecars retained.\n'
 } >"$out/environment.txt" 2>&1
+snap=(Makefile src tests bench)
+for extra in docs/01-func/01-requirements.md docs/03-tech/01-architecture.md README.md readme.txt; do
+    [[ ! -f $extra ]] || snap+=("$extra")
+done
 tar --exclude='bench/results' --exclude='__pycache__' --exclude='bench/aggregate' --exclude='bench/inspect' \
-    -cf "$out/source.tar" Makefile src tests bench docs/01-func/01-requirements.md docs/03-tech/01-architecture.md README.md
+    -cf "$out/source.tar" "${snap[@]}"
 sha256sum "$out/source.tar" >"$out/source.sha256"
 if [[ -n ${PREDICTION:-} ]]; then cp -R "$PREDICTION" "$out/prediction"; fi
 

@@ -106,6 +106,10 @@ package:
 package-draft:
 	bash bench/package.sh --draft
 
+# 제출용 보고서는 final-report.md 하나를 원본으로 두고 서식을 적용해 docx로 변환한다.
+report:
+	python3 bench/build_report.py submission/final-report.md submission/final-report.docx
+
 # 각 버전은 해당 IPC 소스만 링크한다. 전체 빌드는 위 all에서 제공한다.
 PIPE_SRC := src/ipc/ipc_pipe.c
 MQ_SRC := src/ipc/ipc_sysv_mq.c src/ipc/mq_lifecycle.c src/ipc/ipc_owned.c
@@ -136,4 +140,4 @@ clean:
 clean-ipc: clean_ipc
 	./clean_ipc "$(KEY)"
 
-.PHONY: all test test-app test-mq test-team test-shm test-pipe test-bench bench package package-draft clean clean-ipc check-headers
+.PHONY: all test test-app test-mq test-team test-shm test-pipe test-bench bench package package-draft report clean clean-ipc check-headers

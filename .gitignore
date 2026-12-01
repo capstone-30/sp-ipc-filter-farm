@@ -15,7 +15,9 @@
 /build/
 /bench/aggregate
 /bench/inspect
-/bench/__pycache__/
+
+# Python cache
+__pycache__/
 
 # Local measurement evidence and generated artifacts
 /bench/results/*
@@ -45,14 +47,6 @@
 /client-[1-4]-input.ppm
 /client-[1-4]-output.ppm
 
-# LaTeX build artifacts
-/docs/paper/*.aux
-/docs/paper/*.bbl
-/docs/paper/*.blg
-/docs/paper/*.log
-/docs/paper/*.out
-/docs/paper/*.toc
-/docs/paper/*.pdf
-/docs/paper/*.fdb_latexmk
-/docs/paper/*.fls
-/docs/paper/*.synctex.gz
+# Regenerable submission files
+/submission/final-report.docx
+/submission/osproject_*-draft.tar

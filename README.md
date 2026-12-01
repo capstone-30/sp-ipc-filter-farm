@@ -6,27 +6,59 @@ Linux IPC 기초 성능을 측정하고, 이미지 필터 응용에 적합한 IP
 
 [지원 범위](docs/01-func/01-requirements.md#범위) · [검증 판정](docs/04-test/01-verification.md#현재-검증-판정)
 
+![IPC Filter Farm 핵심 기능](docs/assets/key-features.svg)
+
 ## 기술 스택
 
-C11·POSIX, pthread, Make, Bash를 사용하며 그래프 생성에만 Python 3·matplotlib을 쓴다. 실행·측정은 Linux에서 수행한다([구현 제약](docs/03-tech/03-protocol.md#구현-제약)).
+C11·POSIX, pthread, Make, Bash를 사용하며 그래프 생성에만 Python 3·matplotlib을 쓴다. 최종보고서 docx 변환에는 pandoc을 쓴다. 실행·측정은 Linux에서 수행한다([구현 제약](docs/03-tech/03-protocol.md#구현-제약)).
+
+![IPC Filter Farm 시스템 아키텍처](docs/assets/architecture.svg)
 
 ## 시작하기
 
-Ubuntu Linux에서 gcc, Make, Bash, GNU coreutils(`timeout`), util-linux, `strace`, Python 3·matplotlib이 필요하다.
+### 실행 환경
+
+실행과 측정은 Ubuntu Linux에서 수행하며 `gcc`, `make`, `bash`, GNU coreutils(`timeout`), `util-linux`, `strace`, Python 3·`matplotlib`이 필요하다. 과제 제출 수치의 실제 측정 환경은 아래와 같다(원본 기록은 `bench/results/{basic-run,app-run,improvement-run}/environment.txt` 참조).
+
+| 항목 | 측정 서버 사양 |
+| --- | --- |
+| OS / 커널 | Ubuntu 24.04.5 LTS / Linux `6.8.0-149-generic` (`x86_64`, 베어메탈 `systemd-detect-virt: none`) |
+| CPU | Intel Xeon Bronze 3106 @ 1.70GHz (2소켓 × 8코어 × 1스레드 = 16코어, NUMA 2노드, governor `powersave`, affinity `0–15`) |
+| 메모리 / Swap | 약 62.4GiB RAM / 2.0GiB Swap |
+| 컴파일러 | GCC `13.3.0` (`-std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror -O2`) |
+| 커널 IPC 제한 | SysV MQ `msgmax=8192` B · `msgmnb=16384` B · `msgmni=32000`, SysV SHM `shmmni=4096`, `/dev/shm` 32GiB |
+
+### 컴파일 방법
 
 ```bash
 make
 make phase1-pipe phase1-sysv_mq phase1-sysv_shm
 make phase2-pipe phase2-sysv_mq phase2-sysv_shm
+make clean
 ```
 
-`make`는 전체 바이너리·테스트·측정 도구를 빌드한다. 개별 타깃은 `build/phase1/<IPC>/basic_server,basic_client` 또는 `build/phase2/<IPC>/server,client`와 `pipe_run`을 생성하고 해당 IPC 소스만 링크한다. 새 meta 형식은 구버전과 호환되지 않으므로 업데이트 전 기존 바이너리로 잔존 자원을 정리한다.
+`make`는 전체 바이너리(`server`, `client`, `pipe_run`, `basic_server`, `basic_client`, `clean_ipc`, `basic_clean_ipc`), 측정 도구(`bench/aggregate`, `bench/inspect`), 테스트 바이너리를 한 번에 빌드한다. 개별 타깃은 `build/phase1/<IPC>/basic_server,basic_client` 또는 `build/phase2/<IPC>/server,client`와 `pipe_run`을 생성하며 해당 IPC 소스만 링크한다. 새 meta 형식은 구버전과 호환되지 않으므로 업데이트 전 기존 바이너리로 잔존 자원을 정리한다.
 
 ## 사용 방법
 
-### 이미지 필터 실행
+### 기초 벤치 실행 (1단계)
 
-필터는 `gray|blur|edge`다([연산 정의](docs/03-tech/03-protocol.md#데이터와-정합성)).
+1단계 필터 없는 바이트 왕복 벤치마크는 `--bytes=64..1048576`으로 실행하며, 개별 빌드(`build/phase1/<IPC>/`) 바이너리도 같은 인자를 받는다.
+
+```bash
+./pipe_run --basic --clients=1 --bytes=1024 --depth=1 --warmup=100 --count=1000 --quiet --output=basic-pipe-demo
+```
+
+`sysv_mq`·`sysv_shm`은 서버와 클라이언트를 별도 터미널에서 실행한다.
+
+```bash
+./basic_server --ipc=sysv_shm --team=1 --bytes=1024 --depth=1 --clients=1 --workers=2 --warmup=100 --count=1000
+./basic_client --ipc=sysv_shm --team=1 --bytes=1024 --depth=1 --id=1 --warmup=100 --count=1000 --csv=basic-shm.csv
+```
+
+### 이미지 필터 실행 (2단계)
+
+필터는 `gray|blur|edge`다([연산 정의](docs/03-tech/03-protocol.md#데이터와-정합성)). 개별 빌드(`build/phase2/<IPC>/`) 바이너리도 같은 인자를 받는다.
 
 익명 `pipe`는 부모가 FD를 상속해야 하므로 `pipe_run`으로 실행한다(`--output`은 새 경로 지정).
 
@@ -38,8 +70,8 @@ make phase2-pipe phase2-sysv_mq phase2-sysv_shm
 `sysv_mq`·`sysv_shm`·`fifo`·`posix_shm`은 서버와 클라이언트를 별도 터미널에서 실행한다.
 
 ```bash
-./server --ipc=fifo --team=1 --size=256 --clients=1 --count=100
-./client --ipc=fifo --team=1 --size=256 --id=1 --filter=gray --count=100 --csv=gray.csv
+./server --ipc=sysv_shm --team=1 --size=256 --clients=1 --count=100
+./client --ipc=sysv_shm --team=1 --size=256 --id=1 --filter=gray --count=100 --csv=gray.csv
 ```
 
 완료 시 입력·결과 이미지 1쌍을 저장한다(`--no-save`로 생략, `--quiet`로 진행률 출력 억제). `--csv`는 측정 seq별 RTT와 `<csv>.cpu.csv`를 저장한다. 워밍업·팀 번호·식별자·저장 조건은 [실행 인터페이스](docs/01-func/01-requirements.md#실행-인터페이스)를 따른다. 같은 팀의 MQ/SHM 테스트는 순차 실행한다.
@@ -55,13 +87,15 @@ make clean-ipc KEY=/tmp/ipcff.key
 
 ### 기초 측정 → 예측 작성 → 응용 측정
 
+측정 스크립트는 아래 순서로 1단계 기초 측정, 2단계 응용 측정(S1–S5), 설계 개선 전후 비교(`--inplace-gray`), 그래프 생성을 재현한다. 기존 측정 원자료는 `bench/results/{basic-run,app-run,improvement-run,s5-comparison-run,diagnostics-20261113}/`에 보존돼 있으며, 무결성은 `bash bench/check_results.sh bench/results/basic-run bench/results/app-run bench/results/improvement-run`으로 확인한다.
+
 ```bash
-RESULTS=bench/results/basic-run bash bench/run_bench.sh basic
-python3 bench/plot.py bench/results/basic-run
-RESULTS=bench/results/app-run bash bench/run_bench.sh app
-python3 bench/plot.py bench/results/app-run
-RESULTS=bench/results/improvement-run bash bench/run_bench.sh improve
-python3 bench/plot.py bench/results/improvement-run
+RESULTS=bench/results/basic-repro bash bench/run_bench.sh basic
+python3 bench/plot.py bench/results/basic-repro
+RESULTS=bench/results/app-repro bash bench/run_bench.sh app
+python3 bench/plot.py bench/results/app-repro
+RESULTS=bench/results/improvement-repro bash bench/run_bench.sh improve
+python3 bench/plot.py bench/results/improvement-repro
 ```
 
 구현 전 예측 작성·원문 보존은 [원본 과제 조건](docs/assignment.md#필수-수행-순서)을 따른다. `bench/freeze_prediction.sh`와 `PREDICTION`을 통한 보관본 첨부는 선택 사항이다.
@@ -71,7 +105,7 @@ python3 bench/plot.py bench/results/improvement-run
 S5만 실행하려면 다음 명령을 쓴다. 기본 용량 측정 후 sudo 권한으로 확대하고 종료·실패 시 원복한다.
 
 ```bash
-S5_MSGMNB=65536 RESULTS=bench/results/s5-comparison-run bash bench/run_bench.sh s5
+S5_MSGMNB=65536 RESULTS=bench/results/s5-repro bash bench/run_bench.sh s5
 ```
 
 기존 원자료의 보존 위치·해시는 [기초](docs/basic-measurement.md#측정-조건과-근거)·[응용](docs/app-measurement.md#측정-조건과-근거) 문서를 따른다. Git 제외 자료는 별도 보존본을 복원해 체크섬을 확인한다.
@@ -94,8 +128,14 @@ make package-draft
 ```bash
 BASIC_RESULTS=bench/results/basic-run APP_RESULTS=bench/results/app-run \
 IMPROVEMENT_RESULTS=bench/results/improvement-run \
-FINAL_REPORT=path/to/report.pdf PRESENTATION=path/to/presentation.pptx VIDEO=path/to/presentation.mp4 \
+FINAL_REPORT=submission/final-report.docx PRESENTATION=path/to/presentation.pptx VIDEO=path/to/presentation.mp4 \
 make package
+```
+
+제출용 최종보고서는 원본 [final-report.md](submission/final-report.md)를 pandoc으로 변환해 만든다. 생성된 `submission/final-report.docx`는 저장소에 커밋하지 않는다.
+
+```bash
+make report
 ```
 
 ## 테스트
@@ -125,14 +165,12 @@ python3 tests/test_package.py
 - [과제 요약](docs/assignment.md)
 - [과제 안내문 원문](docs/assignment-guide.md)
 - [최종보고서 서식 원문](docs/final-report-template.md)
-- [보고서 초안](docs/report.md)
 - [기초 측정 결과](docs/basic-measurement.md)
 - [응용 측정과 개선 비교](docs/app-measurement.md)
 - [데모·시스템 콜·공정성 분석](docs/diagnostics-measurement.md)
 - [IPC 구현·성능 예측](docs/ipc-prediction.md)
 - [AI 오류 검증 기록](docs/ai-record.md)
-- [IEEE 논문 템플릿](docs/paper/README.md)
-- [발표자료 초안](submission/presentation-draft.pptx)
+- [최종보고서 제출본](submission/final-report.md)
 
 ### 문서 분류 기준
 

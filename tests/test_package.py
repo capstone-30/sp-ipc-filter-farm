@@ -16,7 +16,7 @@ with tempfile.TemporaryDirectory(prefix="ipcff-package-test-") as work:
     for name in ("Makefile", "README.md", "AGENTS.md", "src/server.c",
                  "tests/test_basic_options.c", "tests/test_basic_options",
                  "bench/results/unselected/large.bin", ".github/scripts/check_docs.py",
-                 "docs/04-test/02-server-environment.md", "submission/presentation-draft.pptx"):
+                 "docs/04-test/02-server-environment.md"):
         (root / name).write_text(name)
     # 결과 검사의 동작은 test_check_results.py가 검증한다.
     (root / "bench/check_results.sh").write_text("exit 0\n")
@@ -31,7 +31,7 @@ with tempfile.TemporaryDirectory(prefix="ipcff-package-test-") as work:
         for csv in [*csvs, "median"]:
             (directory / f"{csv}.csv").write_text("synthetic fixture\n")
         env[variable] = str(directory)
-    for variable, name in (("FINAL_REPORT", "report.pdf"),
+    for variable, name in (("FINAL_REPORT", "report.docx"),
                            ("PRESENTATION", "slides.pptx"), ("VIDEO", "video.mp4")):
         path = root / name
         path.write_text(name)
@@ -53,7 +53,7 @@ with tempfile.TemporaryDirectory(prefix="ipcff-package-test-") as work:
             assert "tests/test_basic_options" not in names
             assert not any(name.startswith("bench/results") for name in names)
             if not suffix:
-                for name, original in (("report.pdf", "report.pdf"),
+                for name, original in (("report.docx", "report.docx"),
                                        ("presentation.pptx", "slides.pptx"), ("video.mp4", "video.mp4")):
                     assert tar.extractfile(f"submission/{name}").read() == original.encode()
                 assert "evidence/basic/basic.csv" in names
