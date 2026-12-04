@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.14"
+      - name: Rust filters and cross-language output
+        if: hashFiles('rust/Cargo.toml') != ''
+        run: |
+          cargo fmt --manifest-path rust/Cargo.toml --check
+          cargo clippy --manifest-path rust/Cargo.toml --locked --features ipc --all-targets -- -D warnings
+          uv run --locked make test-comparison test-comparison-sanitize
+          uv run --locked make test-cross
+      - name: Build and check headers
+        run: uv run --locked make -j2 all check-headers
+      - name: Unit and IPC regression tests
+        run: uv run --locked make test test-mq test-shm
+      - name: Submission result validation regression
+        run: |
+          uv run --locked python tests/test_check_results.py
+          uv run --locked python tests/test_package.py
+          uv run --locked bash tests/test_aggregate.sh
+      - name: Application and pipe regression tests
+        run: |
+          for ipc in fifo sysv_mq sysv_shm posix_shm; do
+            uv run --locked make test-app IPC="$ipc"
+          done
+          uv run --locked make test-pipe test-bench

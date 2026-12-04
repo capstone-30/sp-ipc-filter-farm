@@ -1,0 +1,31 @@
+[tools]
+uv = "0.13.14"
+
+[tasks.setup]
+run = "uv sync --locked"
+
+[tasks.build]
+description = "Linux C 빌드"
+run = "make"
+
+[tasks.test]
+description = "패키징·결과 검증 및 비교 분석 검사"
+run = [
+  "uv run --locked python tests/test_package.py",
+  "uv run --locked python tests/test_check_results.py",
+  "if [ -d analysis ]; then uv run --locked python -m unittest discover -s analysis -p test_comparison.py; fi",
+]
+
+[tasks."test:linux"]
+run = "uv run --locked make check-headers test"
+
+[tasks."test:rust"]
+run = "make test-rust"
+
+[tasks.docs]
+description = "문서 구조와 링크 검사"
+run = "uv run --no-project python .github/scripts/check_docs.py"
+
+[tasks.check]
+description = "기본 검사"
+run = [{ task = "test" }, { task = "docs" }]
